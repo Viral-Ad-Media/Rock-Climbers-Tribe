@@ -4,7 +4,7 @@ import { PostGrid } from "@/components/post-card";
 import { getAllPublishedSlugs, getCategories, getLatestPosts } from "@/lib/content";
 import { site } from "@/lib/site";
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 const CATEGORY_BLURBS: Record<string, string> = {
   "outdoor-climbers": "Ropes, helmets, slings and packs for crag days and multi-pitch.",

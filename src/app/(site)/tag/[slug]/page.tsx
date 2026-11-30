@@ -5,7 +5,7 @@ import { getPostsWithTag, getTagBySlug } from "@/lib/content";
 import { getOptions } from "@/lib/options";
 import { site } from "@/lib/site";
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export async function generateMetadata({ params }: PageProps<"/tag/[slug]">): Promise<Metadata> {
   const { slug } = await params;
