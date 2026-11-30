@@ -101,17 +101,26 @@ export function MediaModal({
   button,
   onClose,
   onSelect,
+  onSelectMany,
   initialTab = "library",
 }: {
   title: string;
   button: string;
   onClose: () => void;
-  onSelect: (item: MediaItem) => void;
+  onSelect?: (item: MediaItem) => void;
+  /** Gallery mode: pick several images */
+  onSelectMany?: (items: MediaItem[]) => void;
   initialTab?: "upload" | "library";
 }) {
+  const multiple = !!onSelectMany;
   const [tab, setTab] = useState<"upload" | "library">(initialTab);
   const [items, setItems] = useState<MediaItem[] | null>(null);
   const [selected, setSelected] = useState<MediaItem | null>(null);
+  const [picked, setPicked] = useState<MediaItem[]>([]);
+  const pick = (m: MediaItem) => {
+    setSelected(m);
+    if (multiple) setPicked((cur) => (cur.some((x) => x.id === m.id) ? cur.filter((x) => x.id !== m.id) : [...cur, m]));
+  };
   const [search, setSearch] = useState("");
 
   useEffect(() => {
@@ -147,6 +156,7 @@ export function MediaModal({
                 onUploaded={(added) => {
                   setItems((cur) => [...added, ...(cur ?? [])]);
                   setSelected(added[0]);
+                  if (multiple) setPicked((cur) => [...cur, ...added.filter((a) => a.mimeType.startsWith("image/"))]);
                   setTab("library");
                 }}
               />
@@ -161,14 +171,16 @@ export function MediaModal({
                   <p>No media files found.</p>
                 ) : (
                   <div className="media-grid">
-                    {items.map((m) => (
+                    {items.filter((m) => !multiple || m.mimeType.startsWith("image/")).map((m) => (
                       <button
                         key={m.id}
                         type="button"
-                        className={`attachment ${selected?.id === m.id ? "selected" : ""}`}
-                        onClick={() => setSelected(m)}
+                        className={`attachment ${(multiple ? picked.some((p) => p.id === m.id) : selected?.id === m.id) ? "selected" : ""}`}
+                        onClick={() => pick(m)}
+                        aria-pressed={multiple ? picked.some((p) => p.id === m.id) : undefined}
                         title={m.filename}
                       >
+                        {multiple && picked.some((p) => p.id === m.id) && <span className="pick-order">{picked.findIndex((p) => p.id === m.id) + 1}</span>}
                         {m.mimeType.startsWith("image/") ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={m.url} alt={m.alt ?? ""} loading="lazy" />
@@ -191,8 +203,14 @@ export function MediaModal({
             </aside>
           )}
         </div>
-        <div style={{ borderTop: "1px solid #dcdcde", padding: "12px 16px", display: "flex", justifyContent: "flex-end" }}>
-          <button type="button" className="wp-btn wp-btn-primary wp-btn-large" disabled={!selected} onClick={() => selected && onSelect(selected)}>
+        <div style={{ borderTop: "1px solid #dcdcde", padding: "12px 16px", display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 12 }}>
+          {multiple && <span style={{ color: "#646970" }}>{picked.length} selected</span>}
+          <button
+            type="button"
+            className="wp-btn wp-btn-primary wp-btn-large"
+            disabled={multiple ? !picked.length : !selected}
+            onClick={() => (multiple ? onSelectMany!(picked) : selected && onSelect?.(selected))}
+          >
             {button}
           </button>
         </div>

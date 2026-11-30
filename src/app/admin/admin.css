@@ -1808,3 +1808,83 @@ label.stack select {
   gap: 6px;
   margin-top: 8px;
 }
+
+/* Add Block */
+.block-dialog {
+  position: fixed;
+  z-index: 101;
+  left: 50%;
+  top: 12vh;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 32px));
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  padding: 16px 20px 18px;
+}
+.block-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.block-choice {
+  border: 0;
+  padding: 0;
+  margin: 0 0 6px;
+  display: flex;
+  gap: 10px;
+}
+.block-choice legend {
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.block-choice label {
+  flex: 1;
+  border: 1px solid #c3c4c7;
+  border-radius: 4px;
+  padding: 8px;
+  text-align: center;
+  cursor: pointer;
+  font-size: 13px;
+}
+.block-choice label.on {
+  border-color: #2271b1;
+  box-shadow: 0 0 0 1px #2271b1;
+}
+.block-choice input {
+  position: absolute;
+  opacity: 0;
+}
+.cols-preview {
+  display: flex;
+  gap: 3px;
+  height: 28px;
+  margin-bottom: 4px;
+}
+.cols-preview i {
+  flex: 1;
+  background: #dcdcde;
+  border-radius: 2px;
+}
+.add-block-select {
+  min-height: 30px;
+  margin-left: 6px;
+  margin-bottom: 4px;
+  vertical-align: top;
+}
+.media-grid .attachment {
+  position: relative;
+}
+.pick-order {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: #2271b1;
+  color: #fff;
+  border-radius: 999px;
+  min-width: 22px;
+  height: 22px;
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+}

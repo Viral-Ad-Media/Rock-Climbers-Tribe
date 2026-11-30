@@ -9,6 +9,8 @@ import type { Role } from "@/lib/roles";
 import { addCategoryInline, postRowAction, savePost, type SaveState } from "../actions";
 import type { MediaItem } from "../media/actions";
 import { autosavePost, discardAutosave } from "../revisions/actions";
+import { BlockDialog, type BlockKind } from "./block-dialog";
+import { faqHtml, galleryHtml, spacerHtml, tableHtml } from "./blocks";
 import { Icons } from "./icons";
 import { MediaModal } from "./media-modal";
 import { ProductModal } from "./product-modal";
@@ -56,11 +58,13 @@ function ClassicEditor({
   onChange,
   onAddMedia,
   onAddProduct,
+  onAddBlock,
 }: {
   value: string;
   onChange: (v: string) => void;
   onAddMedia: ((insert: (html: string) => void) => void) | null;
   onAddProduct: (insert: (html: string) => void) => void;
+  onAddBlock: (kind: string, insert: (html: string) => void) => void;
 }) {
   const [mode, setMode] = useState<"visual" | "text">("visual");
   const visual = useRef<HTMLDivElement>(null);
@@ -146,6 +150,26 @@ function ClassicEditor({
         <button type="button" className="wp-btn" style={{ marginBottom: 4 }} onClick={() => { saveSelection(); onAddProduct(insertBlock); }}>
           {Icons.products} Add Product
         </button>
+        <select
+          className="add-block-select"
+          aria-label="Add block"
+          value=""
+          onMouseDown={saveSelection}
+          onChange={(e) => {
+            const kind = e.target.value;
+            e.target.value = "";
+            if (kind) onAddBlock(kind, insertBlock);
+          }}
+        >
+          <option value="">+ Add Block</option>
+          {onAddMedia && <option value="gallery">Gallery</option>}
+          <option value="columns">Columns</option>
+          <option value="button">Button</option>
+          <option value="embed">YouTube / Vimeo video</option>
+          <option value="table">Table</option>
+          <option value="faq">FAQ (toggle)</option>
+          <option value="spacer">Spacer</option>
+        </select>
         </span>
         <div className="wp-editor-tabs">
           <button type="button" className={mode === "visual" ? "active" : ""} onClick={() => setMode("visual")}>Visual</button>
@@ -291,6 +315,14 @@ export function PostEditor({
   const [editing, setEditing] = useState<"" | "status" | "visibility" | "date">("");
   const [modal, setModal] = useState<null | { kind: "insert"; insert: (html: string) => void } | { kind: "featured" }>(null);
   const [productInsert, setProductInsert] = useState<null | ((html: string) => void)>(null);
+  const [blockDialog, setBlockDialog] = useState<null | { kind: BlockKind; insert: (html: string) => void }>(null);
+  const [galleryPick, setGalleryPick] = useState<null | { columns: number; insert: (html: string) => void }>(null);
+  const addBlock = (kind: string, insert: (html: string) => void) => {
+    if (kind === "table") insert(tableHtml());
+    else if (kind === "faq") insert(faqHtml());
+    else if (kind === "spacer") insert(spacerHtml());
+    else setBlockDialog({ kind: kind as BlockKind, insert });
+  };
   const [dirty, setDirty] = useState(false);
   const first = useRef(true);
 
@@ -539,6 +571,7 @@ export function PostEditor({
               onChange={setContent}
               onAddMedia={canUpload ? (insert) => setModal({ kind: "insert", insert }) : null}
               onAddProduct={(insert) => setProductInsert(() => insert)}
+              onAddBlock={addBlock}
             />
           </div>
 
@@ -826,6 +859,31 @@ export function PostEditor({
         </div>
       </div>
 
+      {blockDialog && (
+        <BlockDialog
+          kind={blockDialog.kind}
+          onClose={() => setBlockDialog(null)}
+          onInsert={(html) => {
+            blockDialog.insert(html);
+            setBlockDialog(null);
+          }}
+          onChooseImages={(columns) => {
+            setGalleryPick({ columns, insert: blockDialog.insert });
+            setBlockDialog(null);
+          }}
+        />
+      )}
+      {galleryPick && (
+        <MediaModal
+          title="Create gallery"
+          button="Insert gallery"
+          onClose={() => setGalleryPick(null)}
+          onSelectMany={(items) => {
+            galleryPick.insert(galleryHtml(items, galleryPick.columns));
+            setGalleryPick(null);
+          }}
+        />
+      )}
       {productInsert && (
         <ProductModal
           onClose={() => setProductInsert(null)}
