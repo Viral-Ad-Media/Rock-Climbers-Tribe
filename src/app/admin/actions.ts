@@ -269,6 +269,11 @@ export async function bulkPostAction(form: FormData) {
   const session = await requireContributor();
   const action = str(form, "action") || str(form, "action2");
   const ids = form.getAll("ids").map(Number).filter(Boolean);
+  if (action === "edit") {
+    const back = str(form, "back") || "/admin/posts/";
+    const sep = back.includes("?") ? "&" : "?";
+    redirect(ids.length ? `${back}${sep}bulk_edit=${ids.join(",")}` : back);
+  }
   const n = await applyPostAction(session, action, ids);
   const back = str(form, "back") || "/admin/posts/";
   const label: Record<string, string> = {
@@ -354,4 +359,61 @@ export async function addCategoryInline(name: string) {
 export async function defaultCommentStatus() {
   const options = await getOptions();
   return options.default_comment_status;
+}
+
+/** Bulk Edit panel: add/remove categories and tags, change status or comments on many posts at once */
+export async function bulkEditPosts(form: FormData) {
+  const session = await requireContributor();
+  const requested = form.getAll("ids").map(Number).filter(Boolean);
+  const rows = requested.length
+    ? await db
+        .select({ id: schema.post.id, status: schema.post.status, authorId: schema.post.authorId, type: schema.post.type, publishedAt: schema.post.publishedAt })
+        .from(schema.post)
+        .where(inArray(schema.post.id, requested))
+    : [];
+  const ids = rows.filter((r) => canEditPost(session, r)).map((r) => r.id);
+  const back = str(form, "back") || "/admin/posts/";
+  if (!ids.length) redirect(back);
+
+  const addCats = form.getAll("add_categories").map(Number).filter(Boolean);
+  const removeCats = form.getAll("remove_categories").map(Number).filter(Boolean);
+  const addTags = await resolveTags(str(form, "add_tags"));
+  const removeTagSlugs = str(form, "remove_tags").split(",").map((t) => slugify(t.trim())).filter(Boolean);
+  let status = str(form, "status");
+  if (status && !POST_STATUSES.includes(status as (typeof POST_STATUSES)[number])) status = "";
+  if (session.role === "contributor" && (status === "publish" || status === "private")) status = "pending";
+  const comments = str(form, "comment_status");
+
+  if (removeCats.length) {
+    await db.delete(schema.postCategory).where(and(inArray(schema.postCategory.postId, ids), inArray(schema.postCategory.categoryId, removeCats)));
+  }
+  if (addCats.length) {
+    await db
+      .insert(schema.postCategory)
+      .values(ids.flatMap((postId) => addCats.map((categoryId) => ({ postId, categoryId }))))
+      .onConflictDoNothing();
+  }
+  if (removeTagSlugs.length) {
+    const tagRows = await db.select({ id: schema.tag.id }).from(schema.tag).where(inArray(schema.tag.slug, removeTagSlugs));
+    if (tagRows.length) {
+      await db.delete(schema.postTag).where(and(inArray(schema.postTag.postId, ids), inArray(schema.postTag.tagId, tagRows.map((t) => t.id))));
+    }
+  }
+  if (addTags.length) {
+    await db
+      .insert(schema.postTag)
+      .values(ids.flatMap((postId) => addTags.map((tagId) => ({ postId, tagId }))))
+      .onConflictDoNothing();
+  }
+  const set: Partial<typeof schema.post.$inferInsert> = {};
+  if (status) set.status = status;
+  if (comments === "open" || comments === "closed") set.commentStatus = comments;
+  if (Object.keys(set).length) {
+    await db.update(schema.post).set({ ...set, updatedAt: new Date() }).where(inArray(schema.post.id, ids));
+    if (status === "publish") await db.update(schema.post).set({ publishedAt: new Date() }).where(and(inArray(schema.post.id, ids), isNull(schema.post.publishedAt)));
+  }
+  refreshSite();
+  const clean = back.replace(/[?&]bulk_edit=[^&]*/, "");
+  const sep = clean.includes("?") ? "&" : "?";
+  redirect(`${clean}${sep}message=${encodeURIComponent(`${ids.length} ${ids.length === 1 ? "post" : "posts"} updated.`)}`);
 }

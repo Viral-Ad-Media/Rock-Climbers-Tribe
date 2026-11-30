@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import Link from "next/link";
 import { db, schema } from "@/db";
-import { bulkPostAction } from "../actions";
+import { bulkEditPosts, bulkPostAction } from "../actions";
 import { PostRow, type ListRow } from "./post-row";
 import { Notice, PageHeading, Pagination, qs, SubSubSub } from "./ui";
 
@@ -107,6 +107,10 @@ export async function PostsList({
     { key: "trash", label: "Trash", n: countOf("trash") },
   ].filter((f) => f.key === "all" || f.n > 0);
 
+  const bulkIds = (params.bulk_edit ?? "").split(",").map(Number).filter(Boolean).slice(0, 200);
+  const bulkRows = bulkIds.length && type === "post"
+    ? await db.select({ id: post.id, title: post.title }).from(post).where(and(inArray(post.id, bulkIds), ...own))
+    : [];
   const keep: Params = { post_status: status === "all" ? undefined : status, s, cat: params.cat, m: params.m, tag: params.tag, seo: params.seo, orderby: params.orderby, order: params.order };
   const back = `${base}${qs(keep, { paged: page > 1 ? page : undefined })}`;
   const sortLink = (key: string, label: string) => {
@@ -134,6 +138,7 @@ export async function PostsList({
           </>
         ) : (
           <>
+            {type === "post" && <option value="edit">Edit</option>}
             {canPublish && <option value="publish">Publish</option>}
             <option value="draft">Set to draft</option>
             <option value="pending">Set to pending</option>
@@ -161,6 +166,78 @@ export async function PostsList({
           <button className="wp-btn">Search {noun}</button>
         </form>
       </div>
+
+      {bulkRows.length > 0 && (
+        <form action={bulkEditPosts} className="bulk-edit postbox">
+          <input type="hidden" name="back" value={back} />
+          {bulkRows.map((r) => (
+            <input key={r.id} type="hidden" name="ids" value={r.id} />
+          ))}
+          <div className="postbox-header">
+            <h2>Bulk Edit ({bulkRows.length} {bulkRows.length === 1 ? "post" : "posts"})</h2>
+          </div>
+          <div className="inside bulk-edit-grid">
+            <fieldset>
+              <legend>Posts</legend>
+              <ul className="bulk-titles">
+                {bulkRows.map((r) => (
+                  <li key={r.id}>{r.title}</li>
+                ))}
+              </ul>
+            </fieldset>
+            <fieldset>
+              <legend>Add to categories</legend>
+              <div className="cat-checklist">
+                {categories.map((c) => (
+                  <label key={c.id}>
+                    <input type="checkbox" name="add_categories" value={c.id} /> {c.name}
+                  </label>
+                ))}
+              </div>
+              <legend style={{ marginTop: 10 }}>Remove from categories</legend>
+              <div className="cat-checklist">
+                {categories.map((c) => (
+                  <label key={c.id}>
+                    <input type="checkbox" name="remove_categories" value={c.id} /> {c.name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <label className="stack">
+                Add tags <span className="description">(comma separated)</span>
+                <textarea name="add_tags" rows={2} />
+              </label>
+              <label className="stack">
+                Remove tags <span className="description">(comma separated)</span>
+                <textarea name="remove_tags" rows={2} />
+              </label>
+              <label className="stack">
+                Status
+                <select name="status" defaultValue="">
+                  <option value="">— No Change —</option>
+                  {canPublish && <option value="publish">Published</option>}
+                  {canPublish && <option value="private">Private</option>}
+                  <option value="pending">Pending Review</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </label>
+              <label className="stack">
+                Comments
+                <select name="comment_status" defaultValue="">
+                  <option value="">— No Change —</option>
+                  <option value="open">Allow</option>
+                  <option value="closed">Do not allow</option>
+                </select>
+              </label>
+            </fieldset>
+          </div>
+          <div className="inside" style={{ display: "flex", gap: 8, borderTop: "1px solid #f0f0f1", paddingTop: 10 }}>
+            <button className="wp-btn wp-btn-primary">Update</button>
+            <Link className="wp-btn" href={back}>Cancel</Link>
+          </div>
+        </form>
+      )}
 
       <form id="bulk-form" action={bulkPostAction}>
         <input type="hidden" name="back" value={back} />

@@ -1888,3 +1888,40 @@ label.stack select {
   place-items: center;
   z-index: 1;
 }
+
+/* Bulk Edit */
+.bulk-edit-grid {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .bulk-edit-grid {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
+.bulk-edit fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.bulk-edit legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.bulk-titles {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid #dcdcde;
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+.bulk-titles li {
+  padding: 2px 0;
+}
+.bulk-edit .cat-checklist {
+  max-height: 110px;
+  overflow-y: auto;
+}
