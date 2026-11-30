@@ -1,5 +1,5 @@
 {
-  "id": "1cef7c90-5e89-43e3-8696-9d5c95478951",
+  "id": "52f00f27-5f24-47b4-a97f-7d305ab3d89d",
   "prevId": "b2c105f1-8e43-4f0d-9e1d-8bd1456d3f94",
   "version": "7",
   "dialect": "postgresql",
@@ -424,12 +424,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "location": {
-          "name": "location",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "items": {
           "name": "items",
           "type": "text",
@@ -448,15 +442,7 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "menu_location_unique": {
-          "name": "menu_location_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "location"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

@@ -472,3 +472,14 @@ body {
   .ptable .pt-cta { grid-column: 1 / -1; }
   .ptable .pt-cta .pbox-btn { display: block; text-align: center; }
 }
+
+/* Footer text widgets */
+.footer-text p + p {
+  margin-top: 0.5rem;
+}
+.footer-text a {
+  text-decoration: underline;
+}
+.footer-text a:hover {
+  color: white;
+}

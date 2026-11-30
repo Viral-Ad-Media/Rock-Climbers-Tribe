@@ -286,12 +286,10 @@ export const postRevision = pgTable(
   (t) => [index("post_revision_post_idx").on(t.postId, t.kind, t.createdAt)],
 );
 
-/** Navigation menus (Appearance > Menus). `items` is JSON: MenuItem[] (see src/lib/menus.ts). */
+/** Navigation menus (Appearance > Menus). `items` is JSON: MenuItem[] (see src/lib/menus.ts). Locations are in the option nav_menu_locations. */
 export const menu = pgTable("menu", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
-  /** Theme location this menu is shown in: "primary" (header) | "footer" | null */
-  location: text("location").unique(),
   items: text("items").notNull().default("[]"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

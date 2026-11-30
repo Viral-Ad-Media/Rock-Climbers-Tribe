@@ -1,10 +1,8 @@
 CREATE TABLE "menu" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
-	"location" text,
 	"items" text DEFAULT '[]' NOT NULL,
-	"updated_at" timestamp DEFAULT now() NOT NULL,
-	CONSTRAINT "menu_location_unique" UNIQUE("location")
+	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "post_revision" (

@@ -2,9 +2,11 @@ import Link from "next/link";
 import { site } from "@/lib/site";
 import { LogoMark } from "./logo";
 import { MobileMenu } from "./mobile-menu";
-import { mainNav } from "./nav";
+import { getLocationMenu } from "@/lib/menus";
+import { MenuLink } from "./menu-link";
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const items = await getLocationMenu("primary");
   return (
     <header className="sticky top-0 z-40 border-b border-granite-100 bg-chalk/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
@@ -13,14 +15,12 @@ export function SiteHeader() {
           <span className="font-display text-lg font-bold tracking-tight">{site.name}</span>
         </Link>
         <nav className="ml-auto hidden items-center gap-1 md:flex">
-          {mainNav.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
+          {items.map((item) => (
+            <MenuLink
+              key={item.id}
+              item={item}
               className="rounded-full px-3 py-1.5 text-sm font-medium text-granite-700 hover:bg-granite-100 hover:text-granite-900"
-            >
-              {item.label}
-            </Link>
+            />
           ))}
           <Link
             href="/search/"
@@ -31,7 +31,7 @@ export function SiteHeader() {
           </Link>
         </nav>
         <div className="ml-auto md:hidden">
-          <MobileMenu />
+          <MobileMenu items={items} />
         </div>
       </div>
     </header>

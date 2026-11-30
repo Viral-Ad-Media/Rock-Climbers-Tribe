@@ -1578,3 +1578,233 @@
   color: #646970;
   font-size: 13px;
 }
+
+/* Menus & widgets */
+.manage-menus {
+  background: #fff;
+  border: 1px solid #c3c4c7;
+  padding: 10px 12px;
+  margin: 12px 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.menus-layout {
+  display: grid;
+  gap: 20px;
+}
+@media (min-width: 900px) {
+  .menus-layout {
+    grid-template-columns: 300px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.menus-col-title {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+.menu-source {
+  background: #fff;
+  border: 1px solid #c3c4c7;
+  margin-top: -1px;
+}
+.menu-source-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-size: 14px;
+  color: #1d2327;
+}
+.menu-source.open .menu-source-head {
+  border-bottom: 1px solid #f0f0f1;
+}
+.menu-source-body {
+  padding: 10px 12px 12px;
+}
+.menu-source-list {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid #f0f0f1;
+  padding: 6px 8px;
+}
+.menu-source-list label {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 3px 0;
+  font-size: 13px;
+}
+label.stack {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+label.stack input,
+label.stack textarea,
+label.stack select {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+}
+.link-btn {
+  background: none;
+  border: 0;
+  color: #2271b1;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+.menu-structure {
+  background: #fff;
+  border: 1px solid #c3c4c7;
+}
+.menu-structure-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  background: #f6f7f7;
+}
+.menu-structure-head:first-child {
+  border-bottom: 1px solid #dcdcde;
+}
+.menu-structure-head:last-child {
+  border-top: 1px solid #dcdcde;
+}
+.menu-structure-head label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+.menu-structure-body {
+  padding: 4px 16px 16px;
+}
+.menu-structure-body h3 {
+  font-size: 14px;
+  margin: 14px 0 4px;
+}
+.menu-items {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-width: 520px;
+}
+.menu-items li {
+  margin-bottom: 6px;
+  border: 1px solid #dcdcde;
+  background: #f6f7f7;
+}
+.menu-items li.dragging {
+  opacity: 0.5;
+  border-style: dashed;
+}
+.menu-item-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 8px;
+  min-height: 40px;
+}
+.drag-handle {
+  cursor: move;
+  color: #a7aaad;
+  letter-spacing: -3px;
+}
+.menu-item-title {
+  flex: 1;
+  text-align: left;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  padding: 10px 4px;
+  cursor: pointer;
+  color: #1d2327;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-item-kind {
+  color: #646970;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.icon-btn {
+  border: 1px solid #c3c4c7;
+  background: #fff;
+  border-radius: 3px;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.menu-item-settings {
+  background: #fff;
+  border-top: 1px solid #dcdcde;
+  padding: 10px 12px;
+}
+.menu-settings {
+  border: 0;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.menu-settings legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.menu-settings label {
+  display: block;
+  margin: 4px 0;
+}
+.widgets-layout {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+@media (min-width: 1000px) {
+  .widgets-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.widget-area {
+  background: #fff;
+  border: 1px solid #c3c4c7;
+}
+.widget-area > header {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f0f0f1;
+}
+.widget-area > header h2 {
+  font-size: 14px;
+  margin: 0;
+}
+.widget-area > header p {
+  margin: 2px 0 0;
+  color: #646970;
+  font-size: 12px;
+}
+.widget-area-body {
+  padding: 10px 12px 12px;
+}
+.widget-area-body .menu-items {
+  max-width: none;
+  margin-top: 0;
+}
+.add-widget {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
