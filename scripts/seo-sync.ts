@@ -32,7 +32,10 @@ async function main() {
     updated++;
   }
 
-  if (!dry) {
+  // Once redirects have been edited in Admin > Redirections, the admin owns them:
+  // don't bring back ones that were deleted or overwrite edited destinations.
+  const [managed] = await db.select().from(schema.option).where(eq(schema.option.key, "redirects_managed")).limit(1);
+  if (!dry && !managed) {
     for (const r of data.redirects) {
       await db
         .insert(schema.redirect)

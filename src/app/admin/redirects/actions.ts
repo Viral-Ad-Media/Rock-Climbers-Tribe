@@ -6,6 +6,11 @@ import { db, schema } from "@/db";
 import { isValidRegex, normalizeSource, REDIRECT_TYPES } from "@/lib/redirects";
 import { requireAdmin } from "@/lib/session";
 
+/** Tells the deploy-time seo-sync to stop re-adding the seed redirects (the admin owns them now) */
+async function markManaged() {
+  await db.insert(schema.option).values({ key: "redirects_managed", value: "1" }).onConflictDoNothing();
+}
+
 const back = (msg: string, extra = "") => redirect(`/admin/redirects/?message=${encodeURIComponent(msg)}${extra}`);
 const fail = (msg: string, original: string) =>
   redirect(`/admin/redirects/?error=${encodeURIComponent(msg)}${original ? `&edit=${encodeURIComponent(original)}` : "&new=1"}`);
@@ -33,6 +38,7 @@ export async function saveRedirect(form: FormData) {
   }
 
   const values = { source, destination: type >= 400 ? "" : destination, type, matchType, enabled };
+  await markManaged();
   if (original) await db.update(schema.redirect).set(values).where(eq(schema.redirect.source, original));
   else await db.insert(schema.redirect).values(values);
   back(original ? "Redirect updated. It goes live within 30 seconds." : "Redirect added. It goes live within 30 seconds.");
@@ -43,6 +49,7 @@ export async function bulkRedirectAction(form: FormData) {
   const action = String(form.get("action") || form.get("action2") || "");
   const ids = form.getAll("ids").map(String).filter(Boolean);
   if (!ids.length || !action) back("Nothing was selected.");
+  await markManaged();
   const where = inArray(schema.redirect.source, ids);
   if (action === "delete") await db.delete(schema.redirect).where(where);
   else if (action === "activate") await db.update(schema.redirect).set({ enabled: true }).where(where);
@@ -55,6 +62,7 @@ export async function bulkRedirectAction(form: FormData) {
 export async function deleteRedirect(form: FormData) {
   await requireAdmin();
   const source = String(form.get("source") ?? "");
+  await markManaged();
   await db.delete(schema.redirect).where(eq(schema.redirect.source, source));
   back("Redirect deleted.");
 }

@@ -19,7 +19,11 @@ async function main() {
     .from(schema.postCategory)
     .innerJoin(schema.post, eq(schema.post.id, schema.postCategory.postId))
     .innerJoin(schema.category, eq(schema.category.id, schema.postCategory.categoryId));
-  const redirects = await db.select().from(schema.redirect).orderBy(asc(schema.redirect.source));
+  const redirects = await db
+    .select({ source: schema.redirect.source, destination: schema.redirect.destination })
+    .from(schema.redirect)
+    .where(eq(schema.redirect.matchType, "exact"))
+    .orderBy(asc(schema.redirect.source));
 
   const data = {
     categories: categories.map(({ id: _id, ...c }) => c),
