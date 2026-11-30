@@ -213,6 +213,10 @@ body {
   .pbox--compact .pbox-main {
     align-items: center;
   }
+  /* No product image: let the text use the full width instead of the empty image column */
+  .pbox--no-img .pbox-main {
+    grid-template-columns: 1fr;
+  }
 }
 .pbox-img {
   display: flex;

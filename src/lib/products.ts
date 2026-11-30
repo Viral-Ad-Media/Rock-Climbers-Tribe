@@ -130,7 +130,7 @@ export function productBoxHtml(p: Product, o: ProductRenderOptions) {
   const cons = d.showProsCons ? lines(p.cons) : [];
   const button = esc(p.buttonText || o.buttonText);
   const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.imageAlt || p.name)}" loading="lazy">` : "";
-  return `<div class="pbox not-prose ${cls}" style="${style}">${p.badge ? `<span class="pbox-badge">${esc(p.badge)}</span>` : ""}<div class="pbox-main">${
+  return `<div class="pbox not-prose ${cls}${img ? "" : " pbox--no-img"}" style="${style}">${p.badge ? `<span class="pbox-badge">${esc(p.badge)}</span>` : ""}<div class="pbox-main">${
     img ? (d.imageLink ? `<a ${linkAttrs(p, o)} class="pbox-img" aria-label="${esc(p.name)}">${img}</a>` : `<div class="pbox-img">${img}</div>`) : ""
   }<div class="pbox-body"><p class="pbox-name"><a ${linkAttrs(p, o)}>${esc(p.name)}</a></p>${d.showRating ? stars(p.rating) : ""}${
     d.showDescription && p.description ? `<p class="pbox-desc">${esc(p.description)}</p>` : ""
