@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { db, schema } from "@/db";
+import { passwordResetEmail, sendEmail } from "./email";
 
 const adminEmails = (process.env.ADMIN_EMAILS ?? "")
   .split(",")
@@ -27,6 +28,15 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 10,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    // Signs the user out everywhere once the password has been changed
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url, token }) => {
+      // Send people to our own form instead of the API callback URL
+      const link = `${new URL(url).origin}/reset-password/?token=${encodeURIComponent(token)}`;
+      const mail = passwordResetEmail(user.name || user.email, link);
+      await sendEmail({ to: user.email, ...mail });
+    },
   },
   user: {
     additionalFields: {

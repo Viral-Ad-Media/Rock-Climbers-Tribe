@@ -59,6 +59,13 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         />
         {mode === "sign-up" && <span className="mt-1 block text-xs text-granite-500">At least 10 characters.</span>}
       </label>
+      {mode === "sign-in" && (
+        <p className="-mt-2 text-right text-sm">
+          <Link href="/lost-password/" className="font-medium text-moss-700 hover:underline">
+            Lost your password?
+          </Link>
+        </p>
+      )}
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
