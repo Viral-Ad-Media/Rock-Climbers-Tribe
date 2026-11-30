@@ -1925,3 +1925,58 @@ label.stack select {
   max-height: 110px;
   overflow-y: auto;
 }
+
+/* Image editor */
+.image-editor {
+  text-align: left;
+}
+.image-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.image-editor-body {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 1000px) {
+  .image-editor-body {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+}
+.image-editor-stage {
+  text-align: center;
+  background: repeating-conic-gradient(#f0f0f1 0% 25%, #fff 0% 50%) 50% / 20px 20px;
+  padding: 12px;
+}
+.crop-wrap {
+  position: relative;
+  line-height: 0;
+  max-width: 100%;
+}
+.crop-wrap canvas {
+  max-width: 100%;
+  height: auto;
+  cursor: crosshair;
+}
+.crop-sel {
+  position: absolute;
+  border: 1px dashed #fff;
+  outline: 1px dashed #000;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.crop-wrap {
+  overflow: hidden;
+}
+.image-editor-side h3 {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+.image-editor-side h3 + * {
+  margin-top: 0;
+}
+.image-editor-side h3:not(:first-child) {
+  margin-top: 16px;
+}

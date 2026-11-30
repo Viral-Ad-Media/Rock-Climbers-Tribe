@@ -1,7 +1,54 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { listMedia, updateMedia, uploadMedia, type MediaItem } from "../media/actions";
+import { finishUpload, listMedia, startUpload, updateMedia, uploadChunk, uploadMedia, type MediaItem } from "../media/actions";
+
+const PART = 3 * 1024 * 1024;
+const MAX_MB = 20;
+/** Like WordPress's "big image" threshold: bigger photos are scaled down before upload */
+const BIG_IMAGE = 2560;
+
+/** Scales photos wider or taller than 2560px down in the browser. Returns the original file otherwise. */
+async function prepare(file: File): Promise<File> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, BIG_IMAGE / Math.max(bmp.width, bmp.height));
+    if (scale === 1) return file;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, file.type, 0.86));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/(\.[a-z0-9]+)$/i, "-scaled$1"), { type: file.type });
+  } catch {
+    return file;
+  }
+}
+
+/** Uploads one file: in one request when small, in 3 MB parts when large. */
+export async function uploadOne(original: File, onProgress?: (pct: number) => void): Promise<{ item?: MediaItem; error?: string }> {
+  const file = await prepare(original);
+  if (file.size > MAX_MB * 1024 * 1024) return { error: `${file.name}: larger than ${MAX_MB} MB.` };
+  if (file.size <= PART) {
+    const fd = new FormData();
+    fd.append("files", file);
+    const res = await uploadMedia(fd);
+    onProgress?.(100);
+    return { item: res.items[0], error: res.errors[0] };
+  }
+  const start = await startUpload({ name: file.name, type: file.type, size: file.size });
+  if (!start.id) return { error: start.error };
+  for (let offset = 0; offset < file.size; offset += PART) {
+    const fd = new FormData();
+    fd.append("chunk", file.slice(offset, offset + PART));
+    const res = await uploadChunk(start.id, fd);
+    if (!res.ok) return { error: `${file.name}: the upload was interrupted. Please try again.` };
+    onProgress?.(Math.round(((offset + PART) / file.size) * 100));
+  }
+  return finishUpload(start.id);
+}
 
 export function Uploader({ onUploaded }: { onUploaded: (items: MediaItem[]) => void }) {
   const [over, setOver] = useState(false);
@@ -9,13 +56,21 @@ export function Uploader({ onUploaded }: { onUploaded: (items: MediaItem[]) => v
   const [errors, setErrors] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
 
+  const [progress, setProgress] = useState("");
   const send = (files: FileList | File[]) => {
-    const fd = new FormData();
-    for (const f of Array.from(files)) fd.append("files", f);
+    const list = Array.from(files);
     start(async () => {
-      const res = await uploadMedia(fd);
-      setErrors(res.errors);
-      if (res.items.length) onUploaded(res.items);
+      const errs: string[] = [];
+      const done: MediaItem[] = [];
+      for (const [i, f] of list.entries()) {
+        setProgress(`Uploading ${i + 1} of ${list.length}: ${f.name}`);
+        const res = await uploadOne(f, (pct) => setProgress(`Uploading ${i + 1} of ${list.length}: ${f.name} (${Math.min(100, pct)}%)`));
+        if (res.item) done.push(res.item);
+        if (res.error) errs.push(res.error);
+      }
+      setProgress("");
+      setErrors(errs);
+      if (done.length) onUploaded(done);
     });
   };
 
@@ -39,7 +94,8 @@ export function Uploader({ onUploaded }: { onUploaded: (items: MediaItem[]) => v
         {busy ? "Uploading…" : "Select Files"}
       </button>
       <input ref={input} type="file" multiple accept="image/*,application/pdf" hidden onChange={(e) => e.target.files && send(e.target.files)} />
-      <p style={{ marginTop: 12, fontSize: 12 }}>Maximum upload file size: 4 MB.</p>
+      {progress && <p role="status" style={{ marginTop: 12 }}>{progress}</p>}
+      <p style={{ marginTop: 12, fontSize: 12 }}>Maximum upload file size: {MAX_MB} MB. Photos larger than {BIG_IMAGE}px are scaled down, like WordPress does.</p>
       {errors.map((e) => (
         <p key={e} style={{ color: "#d63638" }}>{e}</p>
       ))}

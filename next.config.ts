@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // WordPress URLs ended in a slash; keep them identical so search rankings carry over
   trailingSlash: true,
+  experimental: {
+    // Media uploads are sent in parts of up to 3 MB (Vercel caps a request at 4.5 MB)
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {
