@@ -4,10 +4,12 @@ import { db, schema } from "@/db";
 import { getOptions } from "@/lib/options";
 import { analyzeSeo, fold, parseKeywords, scoreBand } from "@/lib/seo/analyze";
 import { PageHeading, ScoreBadge } from "../_components/ui";
+import { requireStaff } from "@/lib/session";
 
 export const metadata = { title: "SEO Analysis" };
 
 export default async function SeoAnalysis({ searchParams }: PageProps<"/admin/seo">) {
+  await requireStaff();
   const { show } = await searchParams;
   const options = await getOptions();
   const posts = await db.select().from(schema.post).where(ne(schema.post.status, "trash")).orderBy(asc(schema.post.title));

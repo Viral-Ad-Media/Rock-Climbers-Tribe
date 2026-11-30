@@ -4,11 +4,13 @@ import { db, schema } from "@/db";
 import { MediaGrid } from "../_components/media-grid";
 import { Notice, PageHeading, Pagination, qs, wpDate } from "../_components/ui";
 import { bulkDeleteMedia } from "./actions";
+import { requireAuthor } from "@/lib/session";
 
 export const metadata = { title: "Media Library" };
 const PER_PAGE = 40;
 
 export default async function MediaLibrary({ searchParams }: PageProps<"/admin/media">) {
+  await requireAuthor();
   const params = (await searchParams) as Record<string, string | undefined>;
   const mode = params.mode === "list" ? "list" : "grid";
   const s = params.s?.trim();

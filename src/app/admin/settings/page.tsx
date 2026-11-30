@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/session";
 
-export default function Settings() {
+export default async function Settings() {
+  await requireAdmin();
   redirect("/admin/settings/general/");
 }

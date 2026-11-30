@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { db, schema } from "@/db";
 import { AttachmentDetails } from "../../_components/media-modal";
 import { PageHeading } from "../../_components/ui";
+import { requireAuthor } from "@/lib/session";
 
 export const metadata = { title: "Edit Media" };
 
 export default async function EditMedia({ params }: PageProps<"/admin/media/[id]">) {
+  await requireAuthor();
   const { id } = await params;
   const [m] = await db
     .select({

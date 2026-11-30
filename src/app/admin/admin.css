@@ -1398,3 +1398,137 @@
   max-height: 200px;
   object-fit: contain;
 }
+
+/* ------------------------------------------------------------------ */
+/* Revisions                                                           */
+/* ------------------------------------------------------------------ */
+.rev-layout {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+@media (min-width: 960px) {
+  .rev-layout {
+    grid-template-columns: 260px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.rev-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #c3c4c7;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.rev-list li + li {
+  border-top: 1px solid #f0f0f1;
+}
+.rev-list a {
+  display: block;
+  padding: 8px 12px;
+  text-decoration: none;
+  color: #1d2327;
+  font-size: 13px;
+}
+.rev-list a span {
+  display: block;
+  color: #646970;
+  font-size: 12px;
+}
+.rev-list li.current a {
+  background: #f0f6fc;
+  box-shadow: inset 4px 0 0 #2271b1;
+}
+.rev-tag {
+  display: inline-block;
+  margin-top: 4px;
+  font-style: normal;
+  font-size: 11px;
+  background: #e7f5e9;
+  color: #00450c;
+  border-radius: 3px;
+  padding: 0 6px;
+}
+.rev-tag.autosave {
+  background: #fcf9e8;
+  color: #614a00;
+}
+.rev-main {
+  background: #fff;
+  border: 1px solid #c3c4c7;
+  padding: 12px 16px 20px;
+  min-width: 0;
+}
+.rev-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  border-bottom: 1px solid #f0f0f1;
+  padding-bottom: 12px;
+}
+.rev-meta form {
+  margin-left: auto;
+}
+.rev-label {
+  display: inline-block;
+  background: #f0f0f1;
+  border-radius: 3px;
+  padding: 0 6px;
+  margin-right: 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+.rev-field {
+  font-size: 14px;
+  margin: 18px 0 6px;
+}
+.rev-count {
+  color: #646970;
+  font-weight: 400;
+}
+.rev-diff {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 4px 2px;
+  font-family: Consolas, Monaco, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.rev-diff td {
+  vertical-align: top;
+  padding: 4px 8px;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: #fff;
+  color: #3c434a;
+}
+.rev-diff td.del {
+  background: #fcf0f1;
+}
+.rev-diff td.add {
+  background: #edfaef;
+}
+.rev-diff td.empty {
+  background: #f6f7f7;
+}
+.rev-diff del {
+  background: #f0a0a5;
+  text-decoration: none;
+}
+.rev-diff ins {
+  background: #9de2a6;
+  text-decoration: none;
+}
+.rev-gap td {
+  text-align: center;
+  color: #a7aaad;
+  background: transparent;
+}
+.autosave-notice button {
+  margin-left: 6px;
+}

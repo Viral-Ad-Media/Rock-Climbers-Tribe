@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { signOut } from "@/lib/auth-client";
+import { roleAtLeast, type Role } from "@/lib/roles";
 import { Icons } from "./icons";
 
 type MenuItem = {
@@ -12,21 +13,22 @@ type MenuItem = {
   icon: keyof typeof Icons;
   count?: number;
   match?: string[];
-  sub?: { label: string; href: string }[];
-  adminOnly?: boolean;
+  sub?: { label: string; href: string; min?: Role }[];
+  /** Lowest role that sees this item (contributor when not set) */
+  min?: Role;
 };
 
 export function AdminShell({
   children,
   siteName,
   userName,
-  isAdmin,
+  role,
   pendingComments,
 }: {
   children: React.ReactNode;
   siteName: string;
   userName: string;
-  isAdmin: boolean;
+  role: Role;
   pendingComments: number;
 }) {
   const pathname = usePathname();
@@ -56,6 +58,7 @@ export function AdminShell({
     });
   };
 
+  const can = (min: Role = "contributor") => roleAtLeast(role, min);
   const menu: (MenuItem | "sep")[] = [
     { label: "Dashboard", href: "/admin/", icon: "dashboard", sub: [{ label: "Home", href: "/admin/" }] },
     "sep",
@@ -63,18 +66,19 @@ export function AdminShell({
       label: "Posts",
       href: "/admin/posts/",
       icon: "posts",
-      match: ["/admin/posts/", "/admin/categories/", "/admin/tags/"],
+      match: ["/admin/posts/", "/admin/categories/", "/admin/tags/", "/admin/revisions/"],
       sub: [
         { label: "All Posts", href: "/admin/posts/" },
         { label: "Add New Post", href: "/admin/posts/new/" },
-        { label: "Categories", href: "/admin/categories/" },
-        { label: "Tags", href: "/admin/tags/" },
+        { label: "Categories", href: "/admin/categories/", min: "editor" },
+        { label: "Tags", href: "/admin/tags/", min: "editor" },
       ],
     },
     {
       label: "Media",
       href: "/admin/media/",
       icon: "media",
+      min: "author",
       sub: [
         { label: "Library", href: "/admin/media/" },
         { label: "Add New Media File", href: "/admin/media/new/" },
@@ -84,16 +88,18 @@ export function AdminShell({
       label: "Pages",
       href: "/admin/pages/",
       icon: "pages",
+      min: "editor",
       sub: [
         { label: "All Pages", href: "/admin/pages/" },
         { label: "Add New Page", href: "/admin/pages/new/" },
       ],
     },
-    { label: "Comments", href: "/admin/comments/", icon: "comments", count: pendingComments },
+    { label: "Comments", href: "/admin/comments/", icon: "comments", count: pendingComments, min: "editor" },
     {
       label: "Affiliate Products",
       href: "/admin/products/",
       icon: "products",
+      min: "editor",
       sub: [
         { label: "All Products", href: "/admin/products/" },
         { label: "Add New Product", href: "/admin/products/new/" },
@@ -101,28 +107,52 @@ export function AdminShell({
     },
     "sep",
     {
+      label: "Appearance",
+      href: "/admin/menus/",
+      icon: "appearance",
+      min: "admin",
+      match: ["/admin/menus/", "/admin/widgets/"],
+      sub: [
+        { label: "Menus", href: "/admin/menus/" },
+        { label: "Widgets", href: "/admin/widgets/" },
+      ],
+    },
+    {
       label: "Rank Math SEO",
       href: "/admin/seo/",
       icon: "seo",
-      match: ["/admin/seo/", "/admin/settings/seo/"],
+      min: "editor",
+      match: ["/admin/seo/", "/admin/settings/seo/", "/admin/redirects/"],
       sub: [
         { label: "SEO Analysis", href: "/admin/seo/" },
-        ...(isAdmin ? [{ label: "Titles & Meta", href: "/admin/settings/seo/" }] : []),
+        { label: "Redirections", href: "/admin/redirects/", min: "admin" },
+        { label: "Titles & Meta", href: "/admin/settings/seo/", min: "admin" },
       ],
     },
     {
       label: "Users",
       href: "/admin/users/",
       icon: "users",
-      adminOnly: true,
+      min: "admin",
       sub: [{ label: "All Users", href: "/admin/users/" }],
+    },
+    {
+      label: "Tools",
+      href: "/admin/tools/import/",
+      icon: "tools",
+      min: "admin",
+      match: ["/admin/tools/"],
+      sub: [
+        { label: "Import", href: "/admin/tools/import/" },
+        { label: "Export", href: "/admin/tools/export/" },
+      ],
     },
     {
       label: "Settings",
       href: "/admin/settings/",
       icon: "settings",
-      adminOnly: true,
-      match: ["/admin/settings/general/", "/admin/settings/reading/", "/admin/settings/discussion/", "/admin/settings/toc/", "/admin/settings/affiliates/"],
+      min: "admin",
+      match: ["/admin/settings/general/", "/admin/settings/reading/", "/admin/settings/discussion/", "/admin/settings/toc/", "/admin/settings/affiliates/", "/admin/settings/email/"],
       sub: [
         { label: "General", href: "/admin/settings/general/" },
         { label: "Reading", href: "/admin/settings/reading/" },
@@ -175,8 +205,8 @@ export function AdminShell({
           </Link>
           <div className="ab-sub">
             <Link href="/admin/posts/new/">Post</Link>
-            <Link href="/admin/media/new/">Media</Link>
-            <Link href="/admin/pages/new/">Page</Link>
+            {can("author") && <Link href="/admin/media/new/">Media</Link>}
+            {can("editor") && <Link href="/admin/pages/new/">Page</Link>}
           </div>
         </div>
         <div className="ab-group ab-right">
@@ -203,7 +233,8 @@ export function AdminShell({
         <ul>
           {menu.map((item, i) => {
             if (item === "sep") return <li key={`sep-${i}`} className="separator" />;
-            if (item.adminOnly && !isAdmin) return null;
+            if (!can(item.min)) return null;
+            const subs = item.sub?.filter((x) => can(x.min));
             const current = isCurrent(item);
             const sub = current ? currentSub(item) : null;
             return (
@@ -215,9 +246,9 @@ export function AdminShell({
                     {!!item.count && <span className="count">{item.count}</span>}
                   </span>
                 </Link>
-                {item.sub && item.sub.length > 1 && (
+                {subs && subs.length > 1 && (
                   <ul className="submenu">
-                    {item.sub.map((s) => (
+                    {subs.map((s) => (
                       <li key={s.href}>
                         <Link href={s.href} className={s.href === sub ? "current" : ""}>
                           {s.label}

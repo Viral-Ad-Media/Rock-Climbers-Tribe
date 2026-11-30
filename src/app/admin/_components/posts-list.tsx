@@ -8,7 +8,18 @@ import { Notice, PageHeading, Pagination, qs, SubSubSub } from "./ui";
 const PER_PAGE = 20;
 type Params = Record<string, string | undefined>;
 
-export async function PostsList({ type, params }: { type: "post" | "page"; params: Params }) {
+export async function PostsList({
+  type,
+  params,
+  ownerId,
+  canPublish = true,
+}: {
+  type: "post" | "page";
+  params: Params;
+  /** Authors and contributors only see their own posts */
+  ownerId?: string;
+  canPublish?: boolean;
+}) {
   const { post, postCategory, postTag, category, tag, comment } = schema;
   const base = type === "page" ? "/admin/pages/" : "/admin/posts/";
   const status = params.post_status ?? "all";
@@ -18,6 +29,8 @@ export async function PostsList({ type, params }: { type: "post" | "page"; param
   const order = params.order === "asc" ? "asc" : "desc";
 
   const where: SQL[] = [eq(post.type, type)];
+  const own = ownerId ? [eq(post.authorId, ownerId)] : [];
+  where.push(...own);
   if (status === "all") where.push(ne(post.status, "trash"));
   else if (status === "future") where.push(eq(post.status, "publish"), sql`${post.publishedAt} > now()`);
   else if (status === "publish") where.push(eq(post.status, "publish"), sql`(${post.publishedAt} is null or ${post.publishedAt} <= now())`);
@@ -54,12 +67,12 @@ export async function PostsList({ type, params }: { type: "post" | "page"; param
         n: count(),
       })
       .from(post)
-      .where(eq(post.type, type))
+      .where(and(eq(post.type, type), ...own))
       .groupBy(post.status, sql`${post.status} = 'publish' and ${post.publishedAt} > now()`),
     db
       .selectDistinct({ m: sql<string>`to_char(coalesce(${post.publishedAt}, ${post.updatedAt}), 'YYYYMM')` })
       .from(post)
-      .where(and(eq(post.type, type), ne(post.status, "trash")))
+      .where(and(eq(post.type, type), ne(post.status, "trash"), ...own))
       .orderBy(desc(sql`1`)),
     db.select({ id: category.id, name: category.name }).from(category).orderBy(category.name),
   ]);
@@ -121,7 +134,7 @@ export async function PostsList({ type, params }: { type: "post" | "page"; param
           </>
         ) : (
           <>
-            <option value="publish">Publish</option>
+            {canPublish && <option value="publish">Publish</option>}
             <option value="draft">Set to draft</option>
             <option value="pending">Set to pending</option>
             <option value="trash">Move to Trash</option>

@@ -1,17 +1,20 @@
 import { eq, ne } from "drizzle-orm";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { getOptions } from "@/lib/options";
 import { fold, parseKeywords } from "@/lib/seo/analyze";
 import { site } from "@/lib/site";
-import { requireStaff } from "@/lib/session";
+import { newerAutosave, revisionCount } from "@/lib/revisions";
+import { canEditPost, requireContributor, requireStaff, roleAtLeast } from "@/lib/session";
 import { PostEditor, type EditorPost } from "./post-editor";
 
 export async function EditorPage({ type, id, message }: { type: "post" | "page"; id?: number; message?: string }) {
-  const session = await requireStaff();
+  const session = type === "page" ? await requireStaff() : await requireContributor();
   const options = await getOptions();
   const [row] = id ? await db.select().from(schema.post).where(eq(schema.post.id, id)).limit(1) : [];
   if (id && (!row || row.type !== type || row.status === "trash")) notFound();
+  if (row && !canEditPost(session, row)) redirect("/admin/posts/?message=" + encodeURIComponent("You can only edit your own posts."));
+  const [revisions, autosave] = row ? await Promise.all([revisionCount(row.id), newerAutosave(row, session.user.id)]) : [0, null];
 
   const [categories, cats, tags, keywords] = await Promise.all([
     db.select({ id: schema.category.id, name: schema.category.name }).from(schema.category).orderBy(schema.category.name),
@@ -57,6 +60,10 @@ export async function EditorPage({ type, id, message }: { type: "post" | "page";
         siteName={options.blogname}
         siteUrl={site.url}
         message={message}
+        role={session.role}
+        canCreateTerms={roleAtLeast(session.role, "editor")}
+        revisions={revisions}
+        autosave={autosave ? { title: autosave.title, content: autosave.content, excerpt: autosave.excerpt ?? "", savedAt: autosave.createdAt.toISOString() } : null}
         toc={{
           enabled: (initial.type === "page" ? options.toc_enabled_pages : options.toc_enabled_posts) === "1",
           minHeadings: Math.max(1, Number(options.toc_min_headings) || 3),
