@@ -103,6 +103,8 @@ export const post = pgTable(
     content: text("content").notNull().default(""),
     coverImage: text("cover_image"),
     author: text("author"),
+    /** The user who owns the post (Authors and Contributors can only edit their own). Null for imported posts. */
+    authorId: text("author_id"),
     /** "publish" | "draft" | "pending" | "private" | "trash". A publish date in the future means scheduled. */
     status: text("status").notNull().default("draft"),
     lang: text("lang").notNull().default("en"),
@@ -206,6 +208,8 @@ export const media = pgTable("media", {
   alt: text("alt"),
   caption: text("caption"),
   data: bytea("data"),
+  /** The file as first uploaded, kept when the image is cropped or rotated so it can be restored */
+  originalData: bytea("original_data"),
   uploadedBy: text("uploaded_by"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -242,10 +246,52 @@ export const option = pgTable("option", {
   value: text("value").notNull(),
 });
 
-/** Old URLs (renamed slugs from WordPress) that should permanently redirect */
+/**
+ * Redirect manager (like Rank Math > Redirections). `source` is a path without the leading and
+ * trailing slash ("old-slug" or "guides/old"), or a regular expression when matchType is "regex".
+ * `destination` is a slug, a /path/ or a full URL. Served at request time by src/proxy.ts.
+ */
 export const redirect = pgTable("redirect", {
   source: text("source").primaryKey(),
   destination: text("destination").notNull(),
+  /** 301 | 302 | 307 | 410 (gone) | 451 */
+  type: integer("type").notNull().default(301),
+  /** "exact" | "regex" */
+  matchType: text("match_type").notNull().default("exact"),
+  enabled: boolean("enabled").notNull().default(true),
+  hits: integer("hits").notNull().default(0),
+  lastHitAt: timestamp("last_hit_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/** Saved versions of a post (kind "revision") and unsaved editor work (kind "autosave", one per user). */
+export const postRevision = pgTable(
+  "post_revision",
+  {
+    id: serial("id").primaryKey(),
+    postId: integer("post_id")
+      .notNull()
+      .references(() => post.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("revision"),
+    title: text("title").notNull(),
+    content: text("content").notNull(),
+    excerpt: text("excerpt"),
+    seoTitle: text("seo_title"),
+    seoDescription: text("seo_description"),
+    focusKeyword: text("focus_keyword"),
+    userId: text("user_id"),
+    userName: text("user_name"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("post_revision_post_idx").on(t.postId, t.kind, t.createdAt)],
+);
+
+/** Navigation menus (Appearance > Menus). `items` is JSON: MenuItem[] (see src/lib/menus.ts). Locations are in the option nav_menu_locations. */
+export const menu = pgTable("menu", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  items: text("items").notNull().default("[]"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
 export type Post = typeof post.$inferSelect;
@@ -254,3 +300,6 @@ export type Tag = typeof tag.$inferSelect;
 export type Product = typeof product.$inferSelect;
 export type Comment = typeof comment.$inferSelect;
 export type Media = typeof media.$inferSelect;
+export type PostRevision = typeof postRevision.$inferSelect;
+export type Redirect = typeof redirect.$inferSelect;
+export type Menu = typeof menu.$inferSelect;

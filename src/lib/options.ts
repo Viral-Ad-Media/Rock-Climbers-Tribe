@@ -34,6 +34,10 @@ export const OPTION_DEFAULTS = {
   affiliate_button_text: "Check Price",
   /** JSON BoxDesign, see src/lib/products.ts. Empty uses the built-in default */
   affiliate_box_design: "",
+  /** JSON Widgets, see src/lib/menus.ts. Empty uses the built-in footer */
+  widgets: "",
+  /** JSON { primary?: menuId, footer?: menuId }. A missing location keeps the built-in links */
+  nav_menu_locations: "",
 } as const;
 
 export type OptionKey = keyof typeof OPTION_DEFAULTS;

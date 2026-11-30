@@ -1,14 +1,16 @@
-import { count, desc, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, ilike, or, sql } from "drizzle-orm";
 import Link from "next/link";
 import { db, schema } from "@/db";
 import { MediaGrid } from "../_components/media-grid";
 import { Notice, PageHeading, Pagination, qs, wpDate } from "../_components/ui";
 import { bulkDeleteMedia } from "./actions";
+import { requireAuthor } from "@/lib/session";
 
 export const metadata = { title: "Media Library" };
 const PER_PAGE = 40;
 
 export default async function MediaLibrary({ searchParams }: PageProps<"/admin/media">) {
+  await requireAuthor();
   const params = (await searchParams) as Record<string, string | undefined>;
   const mode = params.mode === "list" ? "list" : "grid";
   const s = params.s?.trim();
@@ -16,7 +18,7 @@ export default async function MediaLibrary({ searchParams }: PageProps<"/admin/m
   const where = s ? or(ilike(schema.media.filename, `%${s}%`), ilike(schema.media.title, `%${s}%`), ilike(schema.media.alt, `%${s}%`)) : undefined;
   const filter =
     params.attachment === "missing-alt" ? sql`(${schema.media.alt} is null or ${schema.media.alt} = '')` : undefined;
-  const cond = where && filter ? sql`${where} and ${filter}` : (where ?? filter);
+  const cond = and(sql`${schema.media.url} not like 'uploading-%'`, where, filter);
 
   const [rows, [{ total }]] = await Promise.all([
     db

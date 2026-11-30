@@ -8,7 +8,8 @@ import { getOptions } from "@/lib/options";
 import { sanitizeArticleHtml } from "@/lib/sanitize";
 import { fold, parseKeywords, slugify } from "@/lib/seo/analyze";
 import { computeSeoScore } from "@/lib/seo/score";
-import { requireStaff } from "@/lib/session";
+import { recordRevision, snapshotOf } from "@/lib/revisions";
+import { canEditPost, requireContributor, requireStaff, roleAtLeast } from "@/lib/session";
 
 export type SaveState = { error?: string; saved?: boolean; message?: string; savedAt?: number };
 
@@ -93,10 +94,12 @@ function refreshSite() {
 /* ------------------------------------------------------------------ */
 
 export async function savePost(_prev: SaveState, form: FormData): Promise<SaveState> {
-  const session = await requireStaff();
+  const session = await requireContributor();
 
   const id = Number(form.get("id")) || null;
   const type = form.get("type") === "page" ? "page" : "post";
+  const isEditor = roleAtLeast(session.role, "editor");
+  if (type === "page" && !isEditor) return { error: "You are not allowed to edit pages." };
   const title = str(form, "title");
   if (!title) return { error: "Please add a title." };
   const slug = await uniqueSlug(slugify(str(form, "slug") || title) || "untitled", id);
@@ -106,9 +109,11 @@ export async function savePost(_prev: SaveState, form: FormData): Promise<SaveSt
   const date = parseDate(str(form, "date"));
   const [existing] = id ? await db.select().from(schema.post).where(eq(schema.post.id, id)).limit(1) : [];
   if (id && !existing) return { error: "That item no longer exists." };
+  if (existing && !canEditPost(session, existing)) return { error: "You are not allowed to edit this item." };
 
   let status: string;
   if (!intent && existing && (existing.status === "publish" || existing.status === "private")) status = existing.status;
+  else if (intent === "publish" && session.role === "contributor") status = "pending";
   else if (intent === "publish") status = visibility === "private" ? "private" : "publish";
   else if (intent === "pending") status = "pending";
   else status = "draft";
@@ -127,7 +132,7 @@ export async function savePost(_prev: SaveState, form: FormData): Promise<SaveSt
     content,
     coverImage: nullable(form, "coverImage"),
     coverImageAlt: nullable(form, "coverImageAlt"),
-    author: nullable(form, "author") ?? session.user.name,
+    author: isEditor ? (nullable(form, "author") ?? session.user.name) : (existing?.author ?? session.user.name),
     seoTitle: nullable(form, "seoTitle"),
     seoDescription: nullable(form, "seoDescription"),
     focusKeyword: parseKeywords(str(form, "focusKeyword")).slice(0, 5).join(", ") || null,
@@ -146,9 +151,10 @@ export async function savePost(_prev: SaveState, form: FormData): Promise<SaveSt
     await db.update(schema.post).set({ ...values, seoScore }).where(eq(schema.post.id, existing.id));
     if (existing.status === "publish" || existing.status === "private") await keepOldUrl(existing.slug, slug);
   } else {
-    const [row] = await db.insert(schema.post).values({ ...values, seoScore }).returning({ id: schema.post.id });
+    const [row] = await db.insert(schema.post).values({ ...values, seoScore, authorId: session.user.id }).returning({ id: schema.post.id });
     postId = row.id;
   }
+  await recordRevision(postId!, existing ?? null, snapshotOf(values), { id: session.user.id, name: session.user.name || session.user.email });
 
   const categoryIds = type === "post" ? form.getAll("categories").map(Number).filter(Boolean) : [];
   const tagIds = type === "post" ? await resolveTags(str(form, "tags")) : [];
@@ -164,7 +170,9 @@ export async function savePost(_prev: SaveState, form: FormData): Promise<SaveSt
           ? `${noun} updated.`
           : `${noun} published.`
       : status === "pending"
-        ? `${noun} submitted for review.`
+        ? intent === "publish" && session.role === "contributor"
+          ? `${noun} submitted for review. An editor will publish it.`
+          : `${noun} submitted for review.`
         : status === "private"
           ? `${noun} privately published.`
           : `${noun} draft updated.`;
@@ -177,14 +185,16 @@ export async function savePost(_prev: SaveState, form: FormData): Promise<SaveSt
 /* ------------------------------------------------------------------ */
 
 export async function quickEditPost(_prev: SaveState, form: FormData): Promise<SaveState> {
-  await requireStaff();
+  const session = await requireContributor();
   const id = Number(form.get("id"));
   const [existing] = await db.select().from(schema.post).where(eq(schema.post.id, id)).limit(1);
   if (!existing) return { error: "That item no longer exists." };
+  if (!canEditPost(session, existing)) return { error: "You are not allowed to edit this item." };
   const title = str(form, "title");
   if (!title) return { error: "Please add a title." };
   const slug = await uniqueSlug(slugify(str(form, "slug") || title), id);
-  const status = POST_STATUSES.includes(str(form, "status") as (typeof POST_STATUSES)[number]) ? str(form, "status") : existing.status;
+  let status = POST_STATUSES.includes(str(form, "status") as (typeof POST_STATUSES)[number]) ? str(form, "status") : existing.status;
+  if (session.role === "contributor" && (status === "publish" || status === "private")) status = "pending";
   const publishedAt = parseDate(str(form, "date")) ?? existing.publishedAt ?? (status === "publish" ? new Date() : null);
 
   const next = { ...existing, title, slug, status, publishedAt, commentStatus: form.get("commentStatus") === "open" ? "open" : "closed" };
@@ -194,6 +204,9 @@ export async function quickEditPost(_prev: SaveState, form: FormData): Promise<S
     .set({ title, slug, status, publishedAt, commentStatus: next.commentStatus, seoScore, updatedAt: new Date() })
     .where(eq(schema.post.id, id));
   if (existing.status === "publish") await keepOldUrl(existing.slug, slug);
+  if (title !== existing.title) {
+    await recordRevision(id, existing, snapshotOf({ ...existing, title }), { id: session.user.id, name: session.user.name || session.user.email });
+  }
 
   if (existing.type === "post") {
     await setTerms(id, form.getAll("categories").map(Number).filter(Boolean), await resolveTags(str(form, "tags")));
@@ -202,9 +215,17 @@ export async function quickEditPost(_prev: SaveState, form: FormData): Promise<S
   return { saved: true, savedAt: Date.now() };
 }
 
-async function applyPostAction(action: string, ids: number[]) {
+async function applyPostAction(session: Awaited<ReturnType<typeof requireContributor>>, action: string, requested: number[]) {
+  if (!requested.length) return 0;
+  const all = await db
+    .select({ id: schema.post.id, status: schema.post.status, trashedFrom: schema.post.trashedFrom, authorId: schema.post.authorId, type: schema.post.type })
+    .from(schema.post)
+    .where(inArray(schema.post.id, requested));
+  // Authors and contributors can only touch their own posts, and contributors can't publish
+  if (session.role === "contributor" && action === "publish") return 0;
+  const rows = all.filter((r) => canEditPost(session, r) || (action === "untrash" && r.authorId === session.user.id && roleAtLeast(session.role, "author")));
+  const ids = rows.map((r) => r.id);
   if (!ids.length) return 0;
-  const rows = await db.select({ id: schema.post.id, status: schema.post.status, trashedFrom: schema.post.trashedFrom }).from(schema.post).where(inArray(schema.post.id, ids));
   switch (action) {
     case "trash":
       for (const r of rows.filter((r) => r.status !== "trash")) {
@@ -239,16 +260,21 @@ async function applyPostAction(action: string, ids: number[]) {
 
 /** Row action buttons ("Trash", "Restore", "Delete Permanently") */
 export async function postRowAction(id: number, action: string) {
-  await requireStaff();
-  await applyPostAction(action, [id]);
+  const session = await requireContributor();
+  await applyPostAction(session, action, [id]);
 }
 
 /** Bulk actions form on the Posts and Pages screens */
 export async function bulkPostAction(form: FormData) {
-  await requireStaff();
+  const session = await requireContributor();
   const action = str(form, "action") || str(form, "action2");
   const ids = form.getAll("ids").map(Number).filter(Boolean);
-  const n = await applyPostAction(action, ids);
+  if (action === "edit") {
+    const back = str(form, "back") || "/admin/posts/";
+    const sep = back.includes("?") ? "&" : "?";
+    redirect(ids.length ? `${back}${sep}bulk_edit=${ids.join(",")}` : back);
+  }
+  const n = await applyPostAction(session, action, ids);
   const back = str(form, "back") || "/admin/posts/";
   const label: Record<string, string> = {
     trash: "moved to the Trash",
@@ -264,7 +290,7 @@ export async function bulkPostAction(form: FormData) {
 
 /** Dashboard "Quick Draft" widget */
 export async function quickDraft(_prev: SaveState, form: FormData): Promise<SaveState> {
-  const session = await requireStaff();
+  const session = await requireContributor();
   const title = str(form, "title");
   if (!title) return { error: "Please add a title." };
   const content = sanitizeArticleHtml(
@@ -274,7 +300,7 @@ export async function quickDraft(_prev: SaveState, form: FormData): Promise<Save
       .join("\n"),
   );
   const slug = await uniqueSlug(slugify(title) || "draft", null);
-  await db.insert(schema.post).values({ title, slug, content, status: "draft", author: session.user.name, updatedAt: new Date() });
+  await db.insert(schema.post).values({ title, slug, content, status: "draft", author: session.user.name, authorId: session.user.id, updatedAt: new Date() });
   return { saved: true, message: "Draft saved.", savedAt: Date.now() };
 }
 
@@ -333,4 +359,61 @@ export async function addCategoryInline(name: string) {
 export async function defaultCommentStatus() {
   const options = await getOptions();
   return options.default_comment_status;
+}
+
+/** Bulk Edit panel: add/remove categories and tags, change status or comments on many posts at once */
+export async function bulkEditPosts(form: FormData) {
+  const session = await requireContributor();
+  const requested = form.getAll("ids").map(Number).filter(Boolean);
+  const rows = requested.length
+    ? await db
+        .select({ id: schema.post.id, status: schema.post.status, authorId: schema.post.authorId, type: schema.post.type, publishedAt: schema.post.publishedAt })
+        .from(schema.post)
+        .where(inArray(schema.post.id, requested))
+    : [];
+  const ids = rows.filter((r) => canEditPost(session, r)).map((r) => r.id);
+  const back = str(form, "back") || "/admin/posts/";
+  if (!ids.length) redirect(back);
+
+  const addCats = form.getAll("add_categories").map(Number).filter(Boolean);
+  const removeCats = form.getAll("remove_categories").map(Number).filter(Boolean);
+  const addTags = await resolveTags(str(form, "add_tags"));
+  const removeTagSlugs = str(form, "remove_tags").split(",").map((t) => slugify(t.trim())).filter(Boolean);
+  let status = str(form, "status");
+  if (status && !POST_STATUSES.includes(status as (typeof POST_STATUSES)[number])) status = "";
+  if (session.role === "contributor" && (status === "publish" || status === "private")) status = "pending";
+  const comments = str(form, "comment_status");
+
+  if (removeCats.length) {
+    await db.delete(schema.postCategory).where(and(inArray(schema.postCategory.postId, ids), inArray(schema.postCategory.categoryId, removeCats)));
+  }
+  if (addCats.length) {
+    await db
+      .insert(schema.postCategory)
+      .values(ids.flatMap((postId) => addCats.map((categoryId) => ({ postId, categoryId }))))
+      .onConflictDoNothing();
+  }
+  if (removeTagSlugs.length) {
+    const tagRows = await db.select({ id: schema.tag.id }).from(schema.tag).where(inArray(schema.tag.slug, removeTagSlugs));
+    if (tagRows.length) {
+      await db.delete(schema.postTag).where(and(inArray(schema.postTag.postId, ids), inArray(schema.postTag.tagId, tagRows.map((t) => t.id))));
+    }
+  }
+  if (addTags.length) {
+    await db
+      .insert(schema.postTag)
+      .values(ids.flatMap((postId) => addTags.map((tagId) => ({ postId, tagId }))))
+      .onConflictDoNothing();
+  }
+  const set: Partial<typeof schema.post.$inferInsert> = {};
+  if (status) set.status = status;
+  if (comments === "open" || comments === "closed") set.commentStatus = comments;
+  if (Object.keys(set).length) {
+    await db.update(schema.post).set({ ...set, updatedAt: new Date() }).where(inArray(schema.post.id, ids));
+    if (status === "publish") await db.update(schema.post).set({ publishedAt: new Date() }).where(and(inArray(schema.post.id, ids), isNull(schema.post.publishedAt)));
+  }
+  refreshSite();
+  const clean = back.replace(/[?&]bulk_edit=[^&]*/, "");
+  const sep = clean.includes("?") ? "&" : "?";
+  redirect(`${clean}${sep}message=${encodeURIComponent(`${ids.length} ${ids.length === 1 ? "post" : "posts"} updated.`)}`);
 }

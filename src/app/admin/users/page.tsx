@@ -1,6 +1,8 @@
 import { asc, count, eq, ilike, or } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { Notice, PageHeading, qs, SubSubSub, wpDate } from "../_components/ui";
+import { emailConfigured } from "@/lib/email";
+import { ROLE_SUMMARY } from "@/lib/roles";
 import { requireAdmin, ROLES, type Role } from "@/lib/session";
 import { bulkUserAction } from "./actions";
 
@@ -30,6 +32,21 @@ export default async function Users({ searchParams }: PageProps<"/admin/users">)
       <Notice type="info">
         New people create their own account at <a href="/sign-up/" target="_blank">/sign-up/</a>. Emails listed in the ADMIN_EMAILS setting become Administrators automatically; everyone else starts as a Subscriber until you change their role here.
       </Notice>
+      {!emailConfigured() && (
+        <Notice type="warning">
+          Email isn’t set up yet, so “Lost your password?” and “Send password reset” can’t deliver emails. Add RESEND_API_KEY and EMAIL_FROM in Vercel to turn them on.
+        </Notice>
+      )}
+      <details style={{ margin: "8px 0 4px" }}>
+        <summary style={{ cursor: "pointer", color: "#2271b1" }}>What can each role do?</summary>
+        <ul style={{ margin: "6px 0 0 18px" }}>
+          {(Object.keys(ROLES) as Role[]).map((r) => (
+            <li key={r}>
+              <strong>{ROLES[r]}:</strong> {ROLE_SUMMARY[r]}
+            </li>
+          ))}
+        </ul>
+      </details>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
         <SubSubSub
           items={[
@@ -47,6 +64,7 @@ export default async function Users({ searchParams }: PageProps<"/admin/users">)
           <div className="actions">
             <select name="action" defaultValue="" aria-label="Bulk actions">
               <option value="">Bulk actions</option>
+              <option value="reset_password">Send password reset</option>
               <option value="delete">Delete</option>
             </select>
             <button className="wp-btn">Apply</button>

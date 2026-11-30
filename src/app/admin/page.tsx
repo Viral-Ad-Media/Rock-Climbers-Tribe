@@ -2,12 +2,12 @@ import { and, count, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import Link from "next/link";
 import { db, schema } from "@/db";
 import { scoreBand } from "@/lib/seo/analyze";
-import { requireStaff } from "@/lib/session";
+import { requireContributor } from "@/lib/session";
 import { QuickDraft } from "./_components/quick-draft";
 import { Notice, Postbox, ScoreBadge, wpDate } from "./_components/ui";
 
 export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
-  const session = await requireStaff();
+  const session = await requireContributor();
   const { error } = await searchParams;
   const { post, comment } = schema;
 

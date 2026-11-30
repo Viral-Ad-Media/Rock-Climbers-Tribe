@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { mainNav } from "./nav";
+import type { MenuItem } from "@/lib/menus";
 
-export function MobileMenu() {
+export function MobileMenu({ items }: { items: MenuItem[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -21,10 +21,11 @@ export function MobileMenu() {
       </button>
       {open && (
         <nav className="absolute inset-x-0 top-16 border-b border-granite-100 bg-chalk px-4 pb-4 shadow-sm">
-          {[...mainNav, { href: "/search/", label: "Search" }].map((item) => (
+          {[...items, { id: "search", url: "/search/", label: "Search", newTab: false }].map((item) => (
             <Link
-              key={item.href}
-              href={item.href}
+              key={item.id}
+              href={item.url}
+              target={item.newTab ? "_blank" : undefined}
               onClick={() => setOpen(false)}
               className="block rounded-lg px-3 py-2.5 font-medium text-granite-800 hover:bg-granite-100"
             >

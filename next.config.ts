@@ -1,35 +1,12 @@
 import type { NextConfig } from "next";
 
-/** Old WordPress slugs that were renamed. Read from the database at build time. */
-async function slugRedirects() {
-  const url = process.env.DATABASE_URL;
-  if (!url) return [];
-  try {
-    let rows: { source: string; destination: string }[];
-    if (/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
-      const { Client } = await import("pg");
-      const client = new Client({ connectionString: url });
-      await client.connect();
-      rows = (await client.query("select source, destination from redirect")).rows;
-      await client.end();
-    } else {
-      const { neon } = await import("@neondatabase/serverless");
-      rows = (await neon(url)`select source, destination from redirect`) as typeof rows;
-    }
-    return rows.map((r) => ({
-      source: `/${r.source}/`,
-      destination: `/${r.destination}/`,
-      permanent: true,
-    }));
-  } catch (err) {
-    console.warn("Could not load redirects from the database:", err);
-    return [];
-  }
-}
-
 const nextConfig: NextConfig = {
   // WordPress URLs ended in a slash; keep them identical so search rankings carry over
   trailingSlash: true,
+  experimental: {
+    // Media uploads are sent in parts of up to 3 MB (Vercel caps a request at 4.5 MB)
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -48,7 +25,8 @@ const nextConfig: NextConfig = {
       },
       { source: "/category/:slug/", destination: "/:slug/", permanent: true },
       { source: "/feed/", destination: "/blog/", permanent: false },
-      ...(await slugRedirects()),
+      // Renamed slugs and other one-off redirects live in the database and are
+      // managed in Admin > Rank Math SEO > Redirections (served by src/proxy.ts)
     ];
   },
   async headers() {

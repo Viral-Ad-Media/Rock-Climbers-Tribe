@@ -3,12 +3,14 @@ import { db, schema } from "@/db";
 import { CommentRow } from "../_components/comment-row";
 import { Notice, PageHeading, Pagination, qs, SubSubSub } from "../_components/ui";
 import { bulkCommentAction } from "./actions";
+import { requireStaff } from "@/lib/session";
 
 export const metadata = { title: "Comments" };
 const PER_PAGE = 20;
 const STATUS: Record<string, string> = { moderated: "pending", approved: "approved", spam: "spam", trash: "trash" };
 
 export default async function Comments({ searchParams }: PageProps<"/admin/comments">) {
+  await requireStaff();
   const params = (await searchParams) as Record<string, string | undefined>;
   const status = params.comment_status ?? "all";
   const page = Math.max(1, Number(params.paged) || 1);

@@ -5,8 +5,12 @@ import { useRouter } from "next/navigation";
 import { useActionState, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { analyzeSeo, countWords, htmlToText } from "@/lib/seo/analyze";
 import { withHeadingIds } from "@/lib/toc";
+import type { Role } from "@/lib/roles";
 import { addCategoryInline, postRowAction, savePost, type SaveState } from "../actions";
 import type { MediaItem } from "../media/actions";
+import { autosavePost, discardAutosave } from "../revisions/actions";
+import { BlockDialog, type BlockKind } from "./block-dialog";
+import { faqHtml, galleryHtml, spacerHtml, tableHtml } from "./blocks";
 import { Icons } from "./icons";
 import { MediaModal } from "./media-modal";
 import { ProductModal } from "./product-modal";
@@ -54,11 +58,13 @@ function ClassicEditor({
   onChange,
   onAddMedia,
   onAddProduct,
+  onAddBlock,
 }: {
   value: string;
   onChange: (v: string) => void;
-  onAddMedia: (insert: (html: string) => void) => void;
+  onAddMedia: ((insert: (html: string) => void) => void) | null;
   onAddProduct: (insert: (html: string) => void) => void;
+  onAddBlock: (kind: string, insert: (html: string) => void) => void;
 }) {
   const [mode, setMode] = useState<"visual" | "text">("visual");
   const visual = useRef<HTMLDivElement>(null);
@@ -136,12 +142,34 @@ function ClassicEditor({
     <div>
       <div className="wp-editor-tools">
         <span>
-        <button type="button" className="wp-btn" style={{ marginBottom: 4 }} onClick={() => { saveSelection(); onAddMedia(insertHtml); }}>
-          {Icons.media} Add Media
-        </button>
-        <button type="button" className="wp-btn" style={{ marginBottom: 4, marginLeft: 6 }} onClick={() => { saveSelection(); onAddProduct(insertBlock); }}>
+        {onAddMedia && (
+          <button type="button" className="wp-btn" style={{ marginBottom: 4, marginRight: 6 }} onClick={() => { saveSelection(); onAddMedia(insertHtml); }}>
+            {Icons.media} Add Media
+          </button>
+        )}
+        <button type="button" className="wp-btn" style={{ marginBottom: 4 }} onClick={() => { saveSelection(); onAddProduct(insertBlock); }}>
           {Icons.products} Add Product
         </button>
+        <select
+          className="add-block-select"
+          aria-label="Add block"
+          value=""
+          onMouseDown={saveSelection}
+          onChange={(e) => {
+            const kind = e.target.value;
+            e.target.value = "";
+            if (kind) onAddBlock(kind, insertBlock);
+          }}
+        >
+          <option value="">+ Add Block</option>
+          {onAddMedia && <option value="gallery">Gallery</option>}
+          <option value="columns">Columns</option>
+          <option value="button">Button</option>
+          <option value="embed">YouTube / Vimeo video</option>
+          <option value="table">Table</option>
+          <option value="faq">FAQ (toggle)</option>
+          <option value="spacer">Spacer</option>
+        </select>
         </span>
         <div className="wp-editor-tabs">
           <button type="button" className={mode === "visual" ? "active" : ""} onClick={() => setMode("visual")}>Visual</button>
@@ -230,6 +258,10 @@ export function PostEditor({
   siteUrl,
   message,
   toc: tocSettings,
+  role,
+  canCreateTerms,
+  revisions,
+  autosave,
 }: {
   initial: EditorPost;
   categories: { id: number; name: string }[];
@@ -240,8 +272,15 @@ export function PostEditor({
   siteUrl: string;
   message?: string;
   toc: { enabled: boolean; minHeadings: number };
+  role: Role;
+  canCreateTerms: boolean;
+  revisions: number;
+  autosave: { title: string; content: string; excerpt: string; savedAt: string } | null;
 }) {
   const router = useRouter();
+  const isContributor = role === "contributor";
+  const canUpload = role !== "contributor";
+  const isEditor = role === "editor" || role === "admin";
   const [state, formAction, saving] = useActionState<SaveState, FormData>(savePost, message ? { saved: true, message } : {});
   const [, startTrash] = useTransition();
   const isPost = initial.type === "post";
@@ -276,6 +315,14 @@ export function PostEditor({
   const [editing, setEditing] = useState<"" | "status" | "visibility" | "date">("");
   const [modal, setModal] = useState<null | { kind: "insert"; insert: (html: string) => void } | { kind: "featured" }>(null);
   const [productInsert, setProductInsert] = useState<null | ((html: string) => void)>(null);
+  const [blockDialog, setBlockDialog] = useState<null | { kind: BlockKind; insert: (html: string) => void }>(null);
+  const [galleryPick, setGalleryPick] = useState<null | { columns: number; insert: (html: string) => void }>(null);
+  const addBlock = (kind: string, insert: (html: string) => void) => {
+    if (kind === "table") insert(tableHtml());
+    else if (kind === "faq") insert(faqHtml());
+    else if (kind === "spacer") insert(spacerHtml());
+    else setBlockDialog({ kind: kind as BlockKind, insert });
+  };
   const [dirty, setDirty] = useState(false);
   const first = useRef(true);
 
@@ -319,6 +366,56 @@ export function PostEditor({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+  /* ---------- Autosave (every minute while there are unsaved changes) ---------- */
+  const [editorKey, setEditorKey] = useState(0);
+  const [pendingAutosave, setPendingAutosave] = useState(autosave);
+  const [localBackup, setLocalBackup] = useState<{ title: string; content: string; excerpt: string; savedAt: string } | null>(null);
+  const [autosavedAt, setAutosavedAt] = useState<number | null>(null);
+  const backupKey = `rct-autosave-new-${initial.type}`;
+  const latest = useRef({ title, content, excerpt, dirty });
+  useEffect(() => {
+    latest.current = { title, content, excerpt, dirty };
+  }, [title, content, excerpt, dirty]);
+  useEffect(() => {
+    // New posts have no row yet, so their unsaved work is kept in this browser instead
+    if (initial.id) return;
+    try {
+      const raw = localStorage.getItem(backupKey);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (raw) setLocalBackup(JSON.parse(raw));
+    } catch {}
+  }, [initial.id, backupKey]);
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      const cur = latest.current;
+      if (!cur.dirty || (!cur.title.trim() && !cur.content.trim())) return;
+      if (initial.id) {
+        const res = await autosavePost(initial.id, { title: cur.title, content: cur.content, excerpt: cur.excerpt });
+        if (res.ok) setAutosavedAt(res.at);
+      } else {
+        try {
+          localStorage.setItem(backupKey, JSON.stringify({ title: cur.title, content: cur.content, excerpt: cur.excerpt, savedAt: new Date().toISOString() }));
+          setAutosavedAt(Date.now());
+        } catch {}
+      }
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [initial.id, backupKey]);
+  useEffect(() => {
+    if (state.saved && !initial.id) {
+      try {
+        localStorage.removeItem(backupKey);
+      } catch {}
+    }
+  }, [state.saved, state.savedAt, initial.id, backupKey]);
+  const restoreFrom = (v: { title: string; content: string; excerpt: string }) => {
+    setTitle(v.title);
+    setContent(v.content);
+    setExcerpt(v.excerpt);
+    setEditorKey((k) => k + 1);
+  };
+  const recovery = pendingAutosave ?? localBackup;
+
   // Slug follows the title for brand-new posts until it's edited by hand
   const slugTouched = useRef(!!initial.slug);
 
@@ -333,7 +430,7 @@ export function PostEditor({
     (form.elements.namedItem("intent") as HTMLInputElement).value = intent;
   };
 
-  const primaryLabel = published ? "Update" : futureDate ? "Schedule" : status === "pending" ? "Submit for Review" : "Publish";
+  const primaryLabel = published ? "Update" : isContributor || status === "pending" ? "Submit for Review" : futureDate ? "Schedule" : "Publish";
   const statusLabel = initial.status === "private" ? "Privately Published" : published ? "Published" : status === "pending" ? "Pending Review" : "Draft";
 
   return (
@@ -378,6 +475,46 @@ export function PostEditor({
 
       {state.error && (
         <div className="wp-notice error" role="alert"><p>{state.error}</p></div>
+      )}
+      {recovery && (
+        <div className="wp-notice warning autosave-notice" role="status">
+          <p>
+            {pendingAutosave
+              ? "There is an autosave of this post that is more recent than the version below."
+              : "The backup of this post in your browser is different from the version below."}{" "}
+            <button
+              type="button"
+              className="wp-btn wp-btn-small"
+              onClick={() => {
+                restoreFrom(recovery);
+                setPendingAutosave(null);
+                setLocalBackup(null);
+              }}
+            >
+              Restore the {pendingAutosave ? "autosave" : "backup"}
+            </button>
+            {pendingAutosave && initial.id && (
+              <Link href={`/admin/revisions/?post=${initial.id}`} style={{ marginLeft: 10 }}>
+                Compare
+              </Link>
+            )}
+            <button
+              type="button"
+              className="edit-link"
+              style={{ marginLeft: 10, background: "none", border: 0, color: "#b32d2e", textDecoration: "underline", cursor: "pointer" }}
+              onClick={() => {
+                if (pendingAutosave && initial.id) void discardAutosave(initial.id);
+                try {
+                  localStorage.removeItem(backupKey);
+                } catch {}
+                setPendingAutosave(null);
+                setLocalBackup(null);
+              }}
+            >
+              Dismiss
+            </button>
+          </p>
+        </div>
       )}
       {state.saved && state.message && !dirty && (
         <div className="wp-notice" role="status">
@@ -429,10 +566,12 @@ export function PostEditor({
 
           <div style={{ marginTop: 16 }}>
             <ClassicEditor
+              key={editorKey}
               value={content}
               onChange={setContent}
-              onAddMedia={(insert) => setModal({ kind: "insert", insert })}
+              onAddMedia={canUpload ? (insert) => setModal({ kind: "insert", insert }) : null}
               onAddProduct={(insert) => setProductInsert(() => insert)}
+              onAddBlock={addBlock}
             />
           </div>
 
@@ -464,7 +603,7 @@ export function PostEditor({
             <div className="postbox-header"><h2>Author</h2></div>
             <div className="inside">
               <label className="sr-only" htmlFor="author">Author</label>
-              <input id="author" type="text" value={author} onChange={(e) => setAuthor(e.target.value)} className="regular-text" />
+              <input id="author" type="text" value={author} onChange={(e) => setAuthor(e.target.value)} className="regular-text" readOnly={!isEditor} />
             </div>
           </div>
         </div>
@@ -547,8 +686,21 @@ export function PostEditor({
                   <option value="es">Español</option>
                 </select>
               </div>
+              {initial.id && (
+                <div className="misc-pub-section">
+                  {Icons.revisions} Revisions: <strong>{revisions}</strong>
+                  {revisions > 0 && (
+                    <Link href={`/admin/revisions/?post=${initial.id}`} className="edit-link">Browse</Link>
+                  )}
+                </div>
+              )}
               {initial.updatedAt && (
                 <div className="misc-pub-section" style={{ color: "#646970" }}>Last edited {fmt(initial.updatedAt)}</div>
+              )}
+              {autosavedAt && dirty && (
+                <div className="misc-pub-section" style={{ color: "#646970" }} role="status">
+                  {initial.id ? "Autosaved" : "Backed up in this browser"} at {new Date(autosavedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                </div>
               )}
             </div>
             <div className="major-publishing-actions">
@@ -591,7 +743,7 @@ export function PostEditor({
                     </label>
                   ))}
                 </div>
-                {newCat === null ? (
+                {!canCreateTerms ? null : newCat === null ? (
                   <button type="button" className="edit-link" style={{ marginTop: 8, background: "none", border: 0, color: "#2271b1", textDecoration: "underline", cursor: "pointer" }} onClick={() => setNewCat("")}>
                     + Add New Category
                   </button>
@@ -707,6 +859,31 @@ export function PostEditor({
         </div>
       </div>
 
+      {blockDialog && (
+        <BlockDialog
+          kind={blockDialog.kind}
+          onClose={() => setBlockDialog(null)}
+          onInsert={(html) => {
+            blockDialog.insert(html);
+            setBlockDialog(null);
+          }}
+          onChooseImages={(columns) => {
+            setGalleryPick({ columns, insert: blockDialog.insert });
+            setBlockDialog(null);
+          }}
+        />
+      )}
+      {galleryPick && (
+        <MediaModal
+          title="Create gallery"
+          button="Insert gallery"
+          onClose={() => setGalleryPick(null)}
+          onSelectMany={(items) => {
+            galleryPick.insert(galleryHtml(items, galleryPick.columns));
+            setGalleryPick(null);
+          }}
+        />
+      )}
       {productInsert && (
         <ProductModal
           onClose={() => setProductInsert(null)}
