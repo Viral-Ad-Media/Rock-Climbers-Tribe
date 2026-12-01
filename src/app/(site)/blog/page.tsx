@@ -8,7 +8,7 @@ import { categoryLabel, postKind, readingLabel } from "@/lib/blog";
 import { getCategories, getLatestPosts, getPostCategorySlugs } from "@/lib/content";
 import { formatDate, site } from "@/lib/site";
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: "All climbing gear reviews and guides",

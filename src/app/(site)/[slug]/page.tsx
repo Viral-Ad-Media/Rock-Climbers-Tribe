@@ -13,7 +13,7 @@ import { getOptions } from "@/lib/options";
 import { postMetadata } from "@/lib/seo/meta";
 import { site } from "@/lib/site";
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export async function generateStaticParams() {
   const [posts, categories] = await Promise.all([getAllPublishedSlugs(), getCategories()]);
