@@ -19,7 +19,7 @@ export const OPTION_DEFAULTS = {
   seo_home_description: "",
   seo_default_og_image: "",
   seo_org_name: site.name,
-  seo_org_logo: "/wp-content/uploads/2023/02/Rock-CLimbers-01.png",
+  seo_org_logo: "",
   seo_default_schema: "BlogPosting",
   seo_noindex_empty_archives: "1",
   seo_noindex_tags: "0",

@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Roboto_Slab } from "next/font/google";
 import Script from "next/script";
 import { getOptions } from "@/lib/options";
-import { site } from "@/lib/site";
+import { brand, defaultShareImage, site } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -12,6 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const o = await getOptions();
   const name = o.blogname || site.name;
   const sep = o.seo_separator || "|";
+  const share = defaultShareImage(o.seo_default_og_image);
   return {
     metadataBase: new URL(site.url),
     title: { default: o.seo_home_title || `${name} ${sep} ${o.blogdescription}`, template: `%s ${sep} ${name}` },
@@ -21,12 +22,20 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: name,
       type: "website",
       locale: "en_US",
-      images: o.seo_default_og_image ? [o.seo_default_og_image] : undefined,
+      images: [share],
     },
-    twitter: { card: "summary_large_image", site: o.seo_twitter_username ? `@${o.seo_twitter_username.replace(/^@/, "")}` : undefined },
+    twitter: {
+      card: "summary_large_image",
+      images: [share.url],
+      site: o.seo_twitter_username ? `@${o.seo_twitter_username.replace(/^@/, "")}` : undefined,
+    },
+    // favicon.ico, icon.svg and apple-icon.png in this folder are picked up automatically
+    appleWebApp: { title: name, statusBarStyle: "black-translucent" },
     verification: site.googleVerification ? { google: site.googleVerification } : undefined,
   };
 }
+
+export const viewport: Viewport = { themeColor: brand.themeColor };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
