@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { FullPost } from "@/components/article";
 import type { Options } from "@/lib/options";
-import { site } from "@/lib/site";
+import { defaultShareImage, site } from "@/lib/site";
 
 /** Builds the <head> tags for a post the way Rank Math would: snippet title, canonical, robots, OG and Twitter cards. */
 export function postMetadata(post: FullPost, options: Options): Metadata {
@@ -10,8 +10,9 @@ export function postMetadata(post: FullPost, options: Options): Metadata {
   const title = post.seoTitle?.trim() || `${post.title} ${sep} ${siteName}`;
   const description = post.seoDescription ?? post.excerpt ?? undefined;
   const url = `/${post.slug}/`;
-  const image = post.coverImage || options.seo_default_og_image || undefined;
-  const images = image ? [{ url: image, alt: post.coverImageAlt || post.title }] : undefined;
+  const fallback = defaultShareImage(options.seo_default_og_image);
+  const image = post.coverImage || fallback.url;
+  const images = [post.coverImage ? { url: post.coverImage, alt: post.coverImageAlt || post.title } : { ...fallback, alt: fallback.alt || post.title }];
   const noindex = post.robotsNoindex || options.blog_public === "0";
   return {
     title: { absolute: title },
@@ -35,7 +36,7 @@ export function postMetadata(post: FullPost, options: Options): Metadata {
       card: "summary_large_image",
       title,
       description,
-      images: image ? [image] : undefined,
+      images: [image],
       site: options.seo_twitter_username ? `@${options.seo_twitter_username.replace(/^@/, "")}` : undefined,
     },
   };

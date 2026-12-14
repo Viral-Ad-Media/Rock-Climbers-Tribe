@@ -1,5 +1,5 @@
 import type { Options } from "../options";
-import { site } from "../site";
+import { orgLogo, site } from "../site";
 import { decodeEntities, htmlToText, parseKeywords } from "./analyze";
 
 type SchemaPost = {
@@ -52,7 +52,7 @@ export function buildPostSchema(post: SchemaPost, options: Options) {
       "@id": orgId,
       name: options.seo_org_name,
       url: site.url,
-      ...(options.seo_org_logo ? { logo: { "@type": "ImageObject", url: abs(options.seo_org_logo) } } : {}),
+      logo: { "@type": "ImageObject", url: abs(orgLogo(options.seo_org_logo)) },
       ...(options.seo_facebook_url ? { sameAs: [options.seo_facebook_url] } : {}),
     },
     {

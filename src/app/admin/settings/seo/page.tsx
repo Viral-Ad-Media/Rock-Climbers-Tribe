@@ -2,6 +2,7 @@ import { Row, SettingsForm } from "../../_components/settings-form";
 import { PageHeading } from "../../_components/ui";
 import { getOptions } from "@/lib/options";
 import { requireAdmin } from "@/lib/session";
+import { brand } from "@/lib/site";
 
 export const metadata = { title: "Titles & Meta" };
 
@@ -30,13 +31,15 @@ export default async function SeoSettings() {
         <Row label="Homepage Meta Description" htmlFor="seo_home_description" description="120-160 characters works best.">
           <textarea id="seo_home_description" name="seo_home_description" rows={3} defaultValue={o.seo_home_description} className="large-text" />
         </Row>
-        <Row label="Default Social Image" htmlFor="seo_default_og_image" description="Shown when a shared post has no featured image. Paste a Media Library URL.">
+        <Row label="Default Social Image" htmlFor="seo_default_og_image" description="Shown when a shared page or post has no featured image. Paste a Media Library URL (1200×630 works best), or leave empty to use the built-in Rock Climbers Tribe card.">
           <input id="seo_default_og_image" name="seo_default_og_image" type="text" defaultValue={o.seo_default_og_image} className="large-text" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={o.seo_default_og_image || brand.shareImage.url} alt="Current default social image" width={300} height={158} style={{ display: "block", marginTop: 8, width: 300, height: "auto", border: "1px solid #dcdcde" }} />
         </Row>
         <Row label="Organization Name" htmlFor="seo_org_name">
           <input id="seo_org_name" name="seo_org_name" type="text" defaultValue={o.seo_org_name} className="regular-text" />
         </Row>
-        <Row label="Logo" htmlFor="seo_org_logo" description="Used in the Organization schema.">
+        <Row label="Logo" htmlFor="seo_org_logo" description="Square image used in the Organization schema. Leave empty to use the site logo.">
           <input id="seo_org_logo" name="seo_org_logo" type="text" defaultValue={o.seo_org_logo} className="large-text" />
         </Row>
         <Row label="Default Article Type" htmlFor="seo_default_schema">
